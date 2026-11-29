@@ -93,6 +93,8 @@ jobs:
             security import "$RUNNER_TEMP/sign.p12" -k "$MAC_SIGN_KEYCHAIN" -P "$MAC_SIGN_PASSWORD" -T /usr/bin/codesign >/dev/null
             rm -f "$RUNNER_TEMP/sign.p12"
             security set-key-partition-list -S apple-tool:,apple: -s -k "$KCPW" "$MAC_SIGN_KEYCHAIN" >/dev/null
+            # codesign findet die Identität nur in Schlüsselbünden der Suchliste („no identity found“, 3.3.4)
+            security list-keychains -d user -s "$MAC_SIGN_KEYCHAIN" $(security list-keychains -d user | tr -d '"')
           fi
           bash packaging/make_dmg.sh
 
