@@ -116,7 +116,7 @@ def test_klon_worker_haengt_wird_beendet(monkeypatch, tmp_path):
     hang = tmp_path / "hang.py"
     hang.write_text("import sys, time\nprint('{\"ready\": true}', flush=True)\nsys.stdin.readline()\ntime.sleep(60)\n")
     monkeypatch.setattr(tts, "CLONE_PY", Path(sys.executable))
-    monkeypatch.setattr(paths, "CLONE_WORKER", hang)
+    monkeypatch.setattr(paths, "CLONE_WORKER_CMD", ("-P", str(hang)))
     monkeypatch.setattr(paths, "clone_env", lambda: None)
     monkeypatch.setattr(tts, "CLONE_TIMEOUT", 1)
     with pytest.raises(meldungen.Meldung) as e:

@@ -473,7 +473,7 @@ class _CloneWorker:
 
     def _start(self):
         print("[clone] starte Worker (Modell laden dauert beim ersten Mal) …", flush=True)
-        self.proc = subprocess.Popen([str(CLONE_PY), str(paths.CLONE_WORKER)], stdin=subprocess.PIPE,
+        self.proc = subprocess.Popen([str(CLONE_PY), *paths.CLONE_WORKER_CMD], stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=_worker_log(), text=True, bufsize=1,
                                      encoding="utf-8", env=paths.clone_env(), **NO_WINDOW)
         q, proc = queue.Queue(), self.proc

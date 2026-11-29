@@ -4,6 +4,12 @@ Neueste Version oben. Der Abschnitt einer Version wird beim Veröffentlichen als
 erscheint in der App unter „What's new“. **Einträge auf Englisch.** **Die erste Zeile erscheint in der
 Update-Karte der App** – kurz und für Nutzer formulieren.
 
+## 3.3.2
+Your own voice now installs on Windows again.
+
+- **Own voice on Windows:** setting up your own voice stopped with "The voice model could not be loaded" on every
+  attempt. It now installs and reads as expected – files that were already downloaded are reused.
+
 ## 3.3.1
 Safer updates: Vorleser now only installs updates that are signed by us.
 

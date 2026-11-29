@@ -21,6 +21,18 @@ def test_klon_umgebung_entwicklung():
     assert env.get("HF_HOME") == __import__("os").environ.get("HF_HOME")   # nur die App setzt eigenen Modellordner
 
 
+def test_klon_worker_ohne_fremde_module(monkeypatch, tmp_path):
+    """3.3.1/Windows: Worker-Ordner (_internal) und PYTHONPATH dürfen dem Klon-Python keine fremden Module unterschieben."""
+    import subprocess, sys
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    assert "PYTHONPATH" not in paths.clone_env() and "PYTHONHOME" not in paths.clone_env()
+    (tmp_path / "socket.py").write_text("raise ImportError('fremdes Modul')\n")   # wie _internal\\_socket.pyd
+    worker = tmp_path / "worker.py"
+    worker.write_text("import socket\n")
+    cmd = [sys.executable, *paths.CLONE_WORKER_CMD[:-1], str(worker)]
+    assert subprocess.run(cmd, env=paths.clone_env(), capture_output=True).returncode == 0
+
+
 def test_standardwerte():
     s = settings.load()
     assert s["theme"] == "system" and s["mark"] == "word"

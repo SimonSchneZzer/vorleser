@@ -41,6 +41,9 @@ USER_VOICES = USER_DIR / "voices"             # nachinstallierte Piper-Stimmen
 CLONE_ENV = USER_DIR / (".venv-clone" if not FROZEN else "clone-env")
 CLONE_PY = CLONE_ENV / ("Scripts/python.exe" if IS_WIN else "bin/python")
 CLONE_WORKER = APP_DIR / "clone_worker.py"
+# -P: Ordner des Workers NICHT vorne in sys.path – unter Windows liegt er in _internal\ neben den .pyd-Modulen des
+# gebündelten Python 3.12; das Klon-Python 3.11 lud sonst _internal\_socket.pyd → „python312.dll conflicts“ (3.3.1)
+CLONE_WORKER_CMD = ("-P", str(CLONE_WORKER))
 KNOWN_EDGE_VOICES = APP_DIR / "edge_voices_bekannt.json"  # Grundliste der Online-Stimmen (siehe tts.refresh_edge_voices)
 CHANGELOG = APP_DIR / "CHANGELOG.md"          # für „Was ist neu“ (liegt der App bei)
 CLONE_MODELS = USER_DIR / "clone-models"     # Chatterbox-Modell (nur App; Entwicklung: HF-Standardcache)
@@ -64,7 +67,9 @@ if FROZEN:
 
 def clone_env() -> dict:
     """Umgebung für Prozesse der Klon-Umgebung (eigener Modellordner in der App)."""
-    env = {**os.environ, "PYTHONUTF8": "1", "VORLESER_PARENT_PID": str(os.getpid())}
+    # PYTHONPATH/PYTHONHOME (vom System oder vom gebündelten Python) würden dem Klon-Python (3.11) fremde Module unterschieben
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")}
+    env.update({"PYTHONUTF8": "1", "VORLESER_PARENT_PID": str(os.getpid())})
     if FROZEN:
         env["HF_HOME"] = str(CLONE_MODELS)
     return env

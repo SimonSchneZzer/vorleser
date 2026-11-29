@@ -311,7 +311,7 @@ def _install() -> None:
         else:
             _run("packages", pip + PACKAGES, totals, order, watch=(UV_CACHE,))
         hf_home = Path(_env().get("HF_HOME") or Path.home() / ".cache" / "huggingface")
-        _run("model", [str(CLONE_PY), str(paths.CLONE_WORKER), "--download"], totals, order, watch=(hf_home,))
+        _run("model", [str(CLONE_PY), *paths.CLONE_WORKER_CMD, "--download"], totals, order, watch=(hf_home,))
         MARKER.write_text(time.strftime("%Y-%m-%d %H:%M"), "utf-8")
         with _lock:
             _state.update(status="done", phase="done", seconds=round(time.time() - started))
