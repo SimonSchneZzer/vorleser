@@ -41,6 +41,9 @@ eine fremde App; der Schalter bleibt „an“, wirkt aber nicht (der `tccutil re
 - Einstellungen › App: „Standard“ neben „Ändern“ (⌃⌥V zurück, nur wenn ein anderes Kürzel gilt) und Zeile „Erlaubnis
   für andere Apps“ mit „Einstellungen öffnen“ (ersetzt den „Erlauben“-Knopf neben dem Kürzel). Erlaubnis-Dialog:
   „Apps auswählen“ reicht. Simon hat den Bau ohne Design-Canvas freigegeben („testen, dann releasen“).
+- Mini-Player deckend (`--bg`) statt Glas: im eigenen durchsichtigen Fenster sieht `backdrop-filter` nicht, was hinter
+  dem Fenster liegt → man sah durch. Fenster rundum so viel größer als die Karte, wie der Schatten reicht (oben 14,
+  Seiten 22, unten 30 px) – vorher 10 px, der Fensterrand schnitt den Schatten eckig ab.
 **Folgen:** Mit dem Wechsel auf das Zertifikat (erstes Update darauf) muss jeder die Erlaubnis noch **einmal** neu geben,
 danach bleibt sie. Neues Zertifikat = alle noch einmal. Der `tccutil reset` beim Eintragen bleibt (schadet nicht).
 **Verworfen:** Apple Developer ID (kostet, siehe 18.11.); nur die Bedienungshilfen ohne ⌘C (ChatGPT/Electron sagen nichts).

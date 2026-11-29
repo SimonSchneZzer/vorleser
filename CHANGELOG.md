@@ -15,6 +15,7 @@ Reading selected text works in more apps – and macOS now keeps the permission 
   right away – this also works without any permission.
 - **Clearer help:** if macOS blocks an app, the small player says which one and opens the right settings. In
   Settings › App there is now a button to open the permission settings and "Default" to restore Control + Option + V.
+- **Small player:** it is no longer see-through and its shadow is no longer cut off.
 - **Permission stays:** after this update, allow Vorleser under Accessibility one last time – from now on macOS keeps
   the permission across updates instead of asking again each time.
 

@@ -33,6 +33,16 @@ def test_js_syntax(path):
     assert r.returncode == 0, r.stderr
 
 
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js fehlt")
+def test_mini_html_skript_syntax(tmp_path):
+    """Inline-Skript des Mini-Players (eigenes Fenster) – ein Kommentar mitten in einer Zeile legte es lahm (29.11.2026)."""
+    html = (STATIC / "mini.html").read_text("utf-8")
+    js = tmp_path / "mini.js"
+    js.write_text("\n".join(re.findall(r"<script>(.*?)</script>", html, re.S)), "utf-8")
+    r = subprocess.run(["node", "--check", str(js)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+
+
 def test_alle_js_teile_eingebunden():
     """Jede Datei in static/js/ steht genau einmal in index.html (sonst fehlt Code oder läuft doppelt)."""
     html = (STATIC / "index.html").read_text("utf-8")

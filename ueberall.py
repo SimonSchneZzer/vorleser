@@ -365,7 +365,7 @@ BUNDLE_ID = "de.neke-neke.vorleser"             # wie in packaging/vorleser.spec
 def _mini_hinweis(app: str) -> None:
     """Mini-Fenster ohne Audio: „Vorleser darf <App> noch nicht bedienen“ + Knopf zu den Systemeinstellungen."""
     from urllib.parse import quote
-    _mini_zeigen("", False, False, frag=f"perm={quote(app)}&k={quote(kuerzel_label())}", h=230)
+    _mini_zeigen("", False, False, frag=f"perm={quote(app)}&k={quote(kuerzel_label())}", h=254)
 
 
 def _mini_zeigen(qid: str, frage: bool, slow: bool, frag: str = "", h: int = 0) -> None:
@@ -376,7 +376,7 @@ def _mini_zeigen(qid: str, frage: bool, slow: bool, frag: str = "", h: int = 0) 
             old.destroy()
         except Exception:
             pass
-    w, h = MINI_BREITE, h or (210 if slow or frage else 150)
+    w, h = MINI_BREITE, h or (234 if slow or frage else 174)
     x, y = 0, 40
     try:
         if paths.IS_WIN:
