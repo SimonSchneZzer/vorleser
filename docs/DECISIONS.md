@@ -5,7 +5,7 @@ Folgen** (+ verworfene Alternativen). Bei neuen Entscheidungen einen Eintrag obe
 
 ---
 
-## 2026-11-29 · Markierter Text: Menü „Kopieren“ + Bedienungshilfen; Mac-App mit eigenem Zertifikat (3.3.4)
+## 2026-11-29 · Markierter Text: Menü „Kopieren“ + Bedienungshilfen; Mac-App mit eigenem Zertifikat (3.3.5)
 **Kontext:** Simon (3.3.1, ChatGPT-App, Kürzel ⌥⇧⌘K): „Kein markierter Text gefunden“, obwohl Text markiert war; das
 Mini-Fenster bot die alte Zwischenablage an. Gemessen: ChatGPT (`com.openai.codex`) gibt über die Bedienungshilfen weder
 fokussiertes Element noch Markierung preis; ⌘C und der Menüpunkt „Bearbeiten › Kopieren“ liefern den Text. Gescheitert

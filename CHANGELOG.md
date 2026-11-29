@@ -4,7 +4,7 @@ Neueste Version oben. Der Abschnitt einer Version wird beim Veröffentlichen als
 erscheint in der App unter „What's new“. **Einträge auf Englisch.** **Die erste Zeile erscheint in der
 Update-Karte der App** – kurz und für Nutzer formulieren.
 
-## 3.3.4
+## 3.3.5
 Reading selected text works in more apps – and macOS now keeps the permission after updates.
 
 - **Selected text:** Vorleser now also finds the selection in apps like the ChatGPT app, and with shortcuts that use ⇧.
