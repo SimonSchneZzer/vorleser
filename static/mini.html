@@ -56,10 +56,11 @@
 <div class="mp" id="mini" role="region" aria-label="Markierten Text vorlesen">
   <div class="row">
     <button class="pp" id="pp" aria-label="Pause"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path id="ppIc" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
-    <div class="t"><b id="prev" data-noi18n></b><div class="ml-win mp-ml hidden" id="mlWin" data-noi18n></div><div class="bar"><i id="fill"></i></div></div>
+    <div class="t"><b id="permTitle" hidden></b><b id="prev" data-noi18n></b><div class="ml-win mp-ml hidden" id="mlWin" data-noi18n></div><div class="bar"><i id="fill"></i></div></div>
     <button class="x" id="close" aria-label="Schließen"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <div class="warn" id="ask" hidden><span><b>Kein markierter Text gefunden.</b> In der Zwischenablage liegt der Text oben – vorlesen?</span><button class="chip" id="askGo">Zwischenablage vorlesen</button></div>
+  <div class="warn" id="perm" hidden><span id="permText"></span><button class="chip" id="permGo">Einstellungen öffnen</button></div>
   <div class="warn" id="warn" hidden><span>Deine eigene Stimme braucht pro Abschnitt etwas länger. Für markierten Text eine schnelle Stimme nehmen?</span><button class="chip" id="fast">Schnelle Stimme</button></div>
   <div class="err" id="err" hidden></div>
   <div class="foot"><button class="chip" id="save">In Bibliothek sichern</button><span class="v" id="voice" data-noi18n></span></div>
@@ -204,7 +205,18 @@ $("fast").onclick = async () => {
   try { showInfo(await api(`/api/quick/${qid}/voice`, { method: "POST", body: JSON.stringify({ voice: m.info.fast }) })); } catch { return; }
   m.next = null; play(m.i);                               // ab dem aktuellen Abschnitt mit der schnellen Stimme
 };
+// Board 25b: App nicht freigegeben (neuere macOS fragen pro App) → genau sagen, wo; kein Ton, kein Speichern
+const perm = (location.hash.match(/[#&]perm=([^&]+)/) || [])[1];
+if (perm) {
+  const app = decodeURIComponent(perm), k = decodeURIComponent((location.hash.match(/[#&]k=([^&]+)/) || [])[1] || "");
+  $("pp").hidden = true; $("prev").hidden = true; document.querySelector(".bar").hidden = true; document.querySelector(".foot").hidden = true;
+  $("permTitle").textContent = `Vorleser darf „${app}“ noch nicht bedienen`; $("permTitle").hidden = false;
+  $("permText").textContent = `In den Einstellungen bei Vorleser auf ⓘ, mit + „${app}“ hinzufügen und „Erlauben“ wählen. Ohne Freigabe: Text mit ⌘C kopieren, dann ${k}.`;
+  $("perm").hidden = false;
+  $("permGo").onclick = () => { try { bridge()?.mini_einstellungen(); } catch {} };
+}
 (async () => {
+  if (perm) return;
   if (!qid) return close();
   try { showInfo(await api(`/api/quick/${qid}`)); } catch (e) { $("err").hidden = false; $("err").textContent = e.message; return; }
   if (ask) {

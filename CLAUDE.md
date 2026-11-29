@@ -21,6 +21,7 @@ ergänzen** (Datum, Kontext, Entscheidung, Folgen) – auch bei Bugfixes, deren 
 | `exporter.py` | Export M4B/MP3/WAV mit Kapiteln, „Vorab erzeugen“ |
 | `stt.py` | Whisper: Diktat + Wortzeitmarken für Stimmen ohne eigene Marken |
 | `clone_setup.py` / `clone_worker.py` | Eigene Stimme nachinstallieren (mitgeliefertes `uv`) / Worker im eigenen venv |
+| `ueberall.py` / `ueberall_ax.py` / `ueberall_kuerzel_mac.py` / `ueberall_win.py` | „Markierten Text vorlesen“: Menüleiste, Mini-Player / Markierung über Bedienungshilfen + Menü „Kopieren“ (Mac) / Kürzel bei macOS angemeldet (ohne Erlaubnis) / Windows |
 | `meldungen.py` | Fehler → fester deutscher Satz für die Oberfläche (`fuer_nutzer`), Traceback ins Log (`loggen`), `Meldung` für eigene Texte |
 | `updater.py` | Updates: Release im Repo `vorleser-download` erkennen, laden + vorbereiten; Tausch nach „Jetzt neu starten“ oder beim Beenden |
 | `update_sig.py` | Ed25519 (RFC 8032, reines Python): Update-Infos sind signiert, die App spielt nur Signiertes ein (`PUBLIC_KEY`) |
@@ -87,14 +88,17 @@ Weitere Variablen: `VORLESER_DEBUG=1` (DevTools), `VORLESER_VERSION`, `VORLESER_
   Auch umgekehrt: **kein `filter` in Animationen auf oder in Glas-Flächen** (Tutorial-Karte, Onboarding-Karte, Player, Mini-Player für markierten Text) – WebKit
   lässt die Unschärfe dann kurz fallen, der Bildschirm „blitzt“ (Tutorial, 9.11.2026).
 - Release-Dateinamen sind fest: `Vorleser-mac.dmg`, `Vorleser-windows-setup.exe` (Webseite + Updater).
-- App ist **unsigniert** (Entscheidung); Erstinstallation zeigt eine Warnung, Updates über den Updater nicht.
+- App hat **kein Apple-Zertifikat** (Entscheidung); Erstinstallation zeigt eine Warnung, Updates über den Updater nicht.
+  Mac: signiert mit eigenem Zertifikat „Vorleser Code Signing“ (gleichbleibende Signatur → macOS behält die Erlaubnis
+  „Bedienungshilfen“ über Updates; nie zurück auf ad hoc, DECISIONS 29.11.2026).
 
 ## Neue Version veröffentlichen
 `VERSION` erhöhen, Abschnitt `## X.Y.Z` oben in `CHANGELOG.md` (**auf Englisch**; erste Zeile = Text der Update-Karte
 in der App, kurz und für Nutzer; alles erscheint unter „Was ist neu“) → committen → `git tag vX.Y.Z && git push origin main vX.Y.Z`. Der Workflow testet, baut und
 veröffentlicht im Download-Repo (braucht Secret `DOWNLOAD_REPO_TOKEN`: Fine-grained Token, nur
 `vorleser-download`, „Contents: Read and write“, **und** Secret `UPDATE_SIGNING_KEY`: signiert die Update-Infos – ohne
-bricht der Workflow ab; Schlüssel neu erzeugen nur mit `packaging/neuer_update_schluessel.sh`, siehe DECISIONS 18.11.2026). Danach schreibt er `latest.json` ins Download-Repo; laufende
+bricht der Workflow ab; Schlüssel neu erzeugen nur mit `packaging/neuer_update_schluessel.sh`, siehe DECISIONS 18.11.2026),
+**und** Secrets `MAC_SIGN_P12` + `MAC_SIGN_PASSWORD` (Zertifikat für die Mac-App, `packaging/neuer_mac_zertifikat.sh`). Danach schreibt er `latest.json` ins Download-Repo; laufende
 Apps prüfen diese Datei minütlich und melden das Update nach wenigen Minuten (GitHub-API nur Ausweichweg, max. 1×/h).
 Teil-Updates: der Build legt je System `Vorleser-<plat>-manifest.json` (+ `-patch.zip`, wenn es Vorversionen mit
 Dateiliste gibt) ins Release; die App lädt dann nur geänderte Dateien und prüft alle übrigen per Prüfsumme

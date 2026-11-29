@@ -280,7 +280,16 @@ function hkLang(hk = hkGet()) {
   return (ueMac ? [hk.ctrl && "Control", hk.alt && "Option", hk.shift && "Shift", hk.meta && "Command", hkKey(hk)]
     : [hk.ctrl && "Strg", hk.alt && "Alt", hk.shift && "Umschalt", hk.meta && "Win", hkKey(hk)]).filter(Boolean).join(" + ");
 }
-function hkRender() { $("hkKeys").innerHTML = hkParts().map((k) => `<kbd>${esc(k)}</kbd>`).join(""); }
+const hkIsDef = (hk = hkGet()) => ["code", "ctrl", "alt", "shift", "meta"].every((k) => !!hk[k] === !!HK_DEF[k] && (k !== "code" || hk.code === HK_DEF.code));
+function hkRender() {
+  $("hkKeys").innerHTML = hkParts().map((k) => `<kbd>${esc(k)}</kbd>`).join("");
+  toggleSoft($("hkReset"), !hkCapture && !hkIsDef());               // „Standard“ nur, wenn ein anderes Kürzel gilt
+}
+async function hkSave(hk) {
+  await saveSettings({ hotkey: hk });
+  try { await ueBridge()?.ueberall_kuerzel_neu(); } catch {}
+  hkRender(); toast(`Tastenkürzel: ${hkParts(hk).join(ueMac ? "" : "+")}`);
+}
 let hkCapture = null;
 function hkStop() {
   if (!hkCapture) return;
@@ -289,7 +298,7 @@ function hkStop() {
 }
 $("hkChange").onclick = () => {
   if (hkCapture) return hkStop();
-  $("hkRow").classList.add("capture"); $("hkChange").textContent = "Abbrechen";
+  $("hkRow").classList.add("capture"); $("hkChange").textContent = "Abbrechen"; toggleSoft($("hkReset"), false);
   $("hkKeys").innerHTML = `<span class="hk-wait">Neue Kombination drücken …</span>`;
   hkCapture = async (e) => {
     e.preventDefault(); e.stopPropagation();
@@ -301,25 +310,33 @@ $("hkChange").onclick = () => {
       return;
     }
     hkStop();
-    await saveSettings({ hotkey: hk });
-    try { await ueBridge()?.ueberall_kuerzel_neu(); } catch {}
-    hkRender(); toast(`Tastenkürzel: ${hkParts(hk).join(ueMac ? "" : "+")}`);
+    await hkSave(hk);
   };
   document.addEventListener("keydown", hkCapture, true);
 };
+$("hkReset").onclick = () => hkSave({ ...HK_DEF });
 async function ueRenderRows() {
   const on = !!(st.features.desktop && (ueMac || st.features.os === "win"));   // Windows: Kürzel ja, Menüleiste/Erlaubnis nein
   document.querySelectorAll(".ue-only").forEach((r) => r.classList.toggle("hidden", !on));
   $("bgRow").classList.toggle("hidden", !on || !ueMac);
+  $("permRow").classList.toggle("hidden", !on || !ueMac);           // Windows fragt nicht nach einer Erlaubnis
   if (!on) return;
   if (!ueMac) { if (!hkCapture) hkRender(); $("hkAllow").classList.add("hidden"); $("hkNote").textContent = "In jeder App: Text markieren, dann das Tastenkürzel (solange Vorleser offen ist)"; return; }
   const bg = st.settings?.background !== false;
   $("bgSw").classList.toggle("on", bg); $("bgSw").setAttribute("aria-checked", String(bg));
   if (!hkCapture) hkRender();
   let ok = true; try { ok = await ueBridge()?.ueberall_erlaubt(); } catch {}
-  toggleSoft($("hkAllow"), ok === false);
-  $("hkNote").textContent = ok === false ? "Braucht einmal deine Erlaubnis (Bedienungshilfen)" : "In jeder App: Text markieren, dann das Tastenkürzel";
+  $("hkNote").textContent = ok === false ? "Ohne Erlaubnis: Text mit ⌘C kopieren, dann das Tastenkürzel" : "In jeder App: Text markieren, dann das Tastenkürzel";
+  $("permNote").textContent = ok === false ? "Fehlt noch – damit das Kürzel markierten Text selbst holen kann"
+    : "„Apps auswählen“ reicht – klappt eine App nicht, dort bei Vorleser auf ⓘ und sie mit + hinzufügen";
+  $("permOpen").textContent = ok === false ? "Erlauben" : "Einstellungen öffnen";
 }
+// Kein eigener „Erlauben“-Knopf mehr neben dem Kürzel – die Zeile darunter führt hin (sonst doppelt)
+$("permOpen").onclick = async () => {
+  let ok = true; try { ok = await ueBridge()?.ueberall_erlaubt(); } catch {}
+  if (ok === false) return ueberallErlaubnis();
+  try { ueBridge()?.ueberall_einstellungen(); } catch {}
+};
 $("bgSw").onclick = () => saveSettings({ background: !(st.settings?.background !== false) }).then(ueRenderRows);
 $("hkAllow").onclick = () => ueberallErlaubnis();
 function ueDialog({ icon, title, text, path = false, no, yes, onNo, onYes }) {
@@ -344,13 +361,14 @@ window.ueberallSchliessHinweis = () => ueDialog({
 });
 let ueRestartT = 0;
 // Board 25: Erlaubnis fehlt / wurde entzogen (z. B. nach einem Update)
+// Neuere macOS zeigen dazu eine große Warnung („volle Kontrolle“) – „Apps auswählen“ reicht (Simon, 29.11.2026)
 window.ueberallErlaubnis = () => ueDialog({
-  icon: icon("i-wave"), title: "Vorleser braucht einmal deine Erlaubnis", path: true,
-  text: `Damit ${hkLang()} markierten Text aus anderen Apps holen kann. Die Erlaubnis fehlt oder wurde ausgeschaltet (zum Beispiel nach einem Update). Bis dahin: Text kopieren und im Menüleisten-Symbol „Zwischenablage vorlesen“ wählen.`,
+  icon: icon("i-wave"), title: "Vorleser braucht einmal deine Erlaubnis",
+  text: `Damit ${hkLang()} markierten Text aus anderen Apps holen kann. macOS warnt dabei sehr deutlich – „Apps auswählen“ reicht, du musst dort keine App hinzufügen. Bis dahin: Text mit ⌘C kopieren, dann ${hkLang()}.`,
   no: "Später", yes: "Einstellungen öffnen",
   onYes: () => {
     ueBridge()?.ueberall_einstellungen();
-    $("ueText").textContent = "Warte auf die Erlaubnis … Schalte Vorleser in der Liste ein – das wird sofort erkannt.";
+    $("ueText").textContent = "Warte auf die Erlaubnis … Wähle bei Vorleser „Apps auswählen“ oder schalte Vorleser ein – das wird sofort erkannt.";
     $("ueYes").disabled = true;
     clearTimeout(ueRestartT);
     // Rückfall: nur wenn die Erlaubnis nach 20 s noch nicht erkannt wurde, Neustart anbieten (normal ist keiner nötig)

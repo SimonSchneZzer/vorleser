@@ -5,6 +5,46 @@ Folgen** (+ verworfene Alternativen). Bei neuen Entscheidungen einen Eintrag obe
 
 ---
 
+## 2026-11-29 · Markierter Text: Menü „Kopieren“ + Bedienungshilfen; Mac-App mit eigenem Zertifikat (3.3.3)
+**Kontext:** Simon (3.3.1, ChatGPT-App, Kürzel ⌥⇧⌘K): „Kein markierter Text gefunden“, obwohl Text markiert war; das
+Mini-Fenster bot die alte Zwischenablage an. Gemessen: ChatGPT (`com.openai.codex`) gibt über die Bedienungshilfen weder
+fokussiertes Element noch Markierung preis; ⌘C und der Menüpunkt „Bearbeiten › Kopieren“ liefern den Text. Gescheitert
+war das ⌘C, weil vorher nur auf das Loslassen von ⌃⌥ gewartet wurde – mit gehaltenem ⇧ kam ⇧⌘C an.
+Dazu: Die Erlaubnis „Bedienungshilfen“ musste nach jedem Update von Hand neu eingetragen werden. Ursache: ad-hoc-Signatur
+→ die Anforderung der App ist die Prüfsumme dieses einen Builds (`designated => cdhash H"…"`), jedes Update ist für macOS
+eine fremde App; der Schalter bleibt „an“, wirkt aber nicht (der `tccutil reset`-Workaround vom 9.11. half nur halb).
+**Entscheidung:**
+- `_markierung_holen` (macOS) der Reihe nach: Bedienungshilfen direkt (`ueberall_ax.markierung`, AXSelectedText des
+  fokussierten Elements – native Apps, ohne Zwischenablage) → ⌘C, erst nach Loslassen **aller** Zusatztasten →
+  Menüpunkt mit ⌘C ohne weitere Tasten per AXPress (`kopieren_ueber_menue`; erreicht Apps, die künstliche Tasten
+  ignorieren). Scheitert alles: Log-Zeile mit App und Grund je Weg. Kürzel-Drücke und Kürzel-Änderungen stehen im Log.
+- Kein `AXManualAccessibility`/`AXEnhancedUserInterface` setzen: schaltet in Electron-Apps die volle Bedienungshilfen-
+  Unterstützung ein (Leistung, VS Code ggf. Screenreader-Modus). Diese Apps erreicht ⌘C/Menü.
+- Mac-App wird mit einem **selbst erstellten Zertifikat** „Vorleser Code Signing“ signiert (`make_dmg.sh`; Release
+  bricht ohne ab). Anforderung dann `identifier "de.neke-neke.vorleser" and certificate leaf = H"…"` – gleich über alle
+  Updates, macOS behält die Erlaubnis. Zertifikat: GitHub-Secrets `MAC_SIGN_P12` (base64) + `MAC_SIGN_PASSWORD`,
+  Sicherung `~/vorleser-signing/` auf dem Homeserver, erzeugt mit `packaging/neuer_mac_zertifikat.sh` (Simon führt es
+  selbst aus). Kein Apple-Konto: Gatekeeper warnt bei der Erstinstallation wie bisher („unsigniert“ im Sinne von Apple).
+- Kürzel wird bei macOS angemeldet (`ueberall_kuerzel_mac.py`, RegisterEventHotKey per ctypes) statt Tastendrücke
+  per NSEvent-Monitor mitzulesen: Auf Simons macOS heißt die Erlaubnis jetzt „System & App Protection Override“ (große
+  Warnung „volle Kontrolle“, wahlweise nur für ausgewählte Apps) – trotz `AXIsProcessTrusted` = ja kam kein einziger
+  Tastendruck an. Das angemeldete Kürzel braucht keine Erlaubnis. Nur wenn macOS die Kombination ablehnt (belegt):
+  Mitlesen wie bisher + Hinweis „Kürzel belegt“. Die Erlaubnis braucht es weiter fürs Holen der Markierung.
+- In der gebauten App getestet (29.11.): ChatGPT (freigegeben) per ⌘C, TextEdit direkt über die Bedienungshilfen, Chrome
+  (in der Liste **nicht** freigegeben) per ⌘C – die Freigabe einzelner Apps ist also nicht nötig; es reicht, dass
+  Vorleser in der Liste steht („Apps auswählen“ ohne Apps). Simons „geht nicht“ lag am Mitlesen des Kürzels.
+- „Gerade kopiert“: eine Wache merkt sich, wann die Zwischenablage zuletzt geändert wurde (eigene Kopien zählen nicht,
+  gleiche Sperre wie `_kopie`). Ist nichts markiert und wurde in den letzten 30 s kopiert, liest das Kürzel das sofort –
+  auch ganz ohne Erlaubnis („⌘C, dann Kürzel“). Ältere Zwischenablage → Rückfrage wie bisher.
+- Blockt macOS doch einmal eine App (Menüleiste nicht lesbar oder AXPress mit kAXErrorAPIDisabled/CannotComplete),
+  zeigt der Mini-Player „Vorleser darf „<App>“ noch nicht bedienen“ + „Einstellungen öffnen“ statt der alten Ablage.
+- Einstellungen › App: „Standard“ neben „Ändern“ (⌃⌥V zurück, nur wenn ein anderes Kürzel gilt) und Zeile „Erlaubnis
+  für andere Apps“ mit „Einstellungen öffnen“ (ersetzt den „Erlauben“-Knopf neben dem Kürzel). Erlaubnis-Dialog:
+  „Apps auswählen“ reicht. Simon hat den Bau ohne Design-Canvas freigegeben („testen, dann releasen“).
+**Folgen:** Mit dem Wechsel auf das Zertifikat (erstes Update darauf) muss jeder die Erlaubnis noch **einmal** neu geben,
+danach bleibt sie. Neues Zertifikat = alle noch einmal. Der `tccutil reset` beim Eintragen bleibt (schadet nicht).
+**Verworfen:** Apple Developer ID (kostet, siehe 18.11.); nur die Bedienungshilfen ohne ⌘C (ChatGPT/Electron sagen nichts).
+
 ## 2026-11-18 · Signierte Updates (Sicherheitsprüfung)
 **Kontext:** Sicherheitsprüfung aller Projekte. Der Updater vertraute latest.json allein: Adresse frei wählbar, die
 Prüfsumme stand in derselben Datei, macOS ohne Gatekeeper (Quarantäne entfernt), Windows ohne Authenticode. Wer

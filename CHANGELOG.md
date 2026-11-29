@@ -4,6 +4,20 @@ Neueste Version oben. Der Abschnitt einer Version wird beim Veröffentlichen als
 erscheint in der App unter „What's new“. **Einträge auf Englisch.** **Die erste Zeile erscheint in der
 Update-Karte der App** – kurz und für Nutzer formulieren.
 
+## 3.3.3
+Reading selected text works in more apps – and macOS now keeps the permission after updates.
+
+- **Selected text:** Vorleser now also finds the selection in apps like the ChatGPT app, and with shortcuts that use ⇧.
+  Before, it sometimes said "No selected text found" and offered the clipboard instead.
+- **Shortcut always works:** the shortcut now reaches Vorleser in every app, also on newer macOS versions where it
+  sometimes did nothing at all.
+- **Copy, then shortcut:** copied something in the last 30 seconds and nothing is selected? The shortcut reads it
+  right away – this also works without any permission.
+- **Clearer help:** if macOS blocks an app, the small player says which one and opens the right settings. In
+  Settings › App there is now a button to open the permission settings and "Default" to restore Control + Option + V.
+- **Permission stays:** after this update, allow Vorleser under Accessibility one last time – from now on macOS keeps
+  the permission across updates instead of asking again each time.
+
 ## 3.3.2
 Your own voice now installs on Windows again.
 

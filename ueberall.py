@@ -1,7 +1,7 @@
 """Version 3.0 · „Markierten Text vorlesen“ – Vorleser von überall (Boards 22, 24, 25).
 
-macOS: Menüleisten-Symbol (NSStatusItem), Tastenkürzel ⌃⌥V (NSEvent-Monitor), markierten Text per simuliertem ⌘C holen
-(Quartz) und aus der Zwischenablage lesen, Erlaubnis „Bedienungshilfen“ prüfen (AXIsProcessTrusted per ctypes),
+macOS: Menüleisten-Symbol (NSStatusItem), Tastenkürzel ⌃⌥V (bei macOS angemeldet, ueberall_kuerzel_mac.py), markierten Text über die Bedienungshilfen
+holen (ueberall_ax.py), sonst per simuliertem ⌘C bzw. Menüpunkt „Kopieren“ über die Zwischenablage, Erlaubnis „Bedienungshilfen“ prüfen (AXIsProcessTrusted per ctypes),
 Mini-Player als eigenes rahmenloses Fenster (static/mini.html). Keine neue Abhängigkeit: AppKit/Quartz kommen mit pywebview.
 Windows: folgt (Teil C im Plan). Alles hier läuft nur in der Desktop-App (desktop.py ruft `setup`).
 """
@@ -47,6 +47,7 @@ def kuerzel_label(hk: dict | None = None) -> str:
 
 def kuerzel_neu() -> None:
     """Nach Änderung in den Einstellungen: neu anmelden + Menüleisten-Eintrag aktualisieren."""
+    print(f"[überall] Kürzel geändert: {kuerzel_label()} (Erlaubnis: {'ja' if ist_erlaubt() else 'nein'})", flush=True)
     if paths.IS_MAC:
         _on_main(_kuerzel_anmelden)
         mi = _state.get("lesen_item")
@@ -156,9 +157,12 @@ def _in_liste_eintragen() -> None:
 
 def einstellungen_oeffnen() -> None:
     import subprocess
-    _in_liste_eintragen()
+    erlaubt = ist_erlaubt()
+    if not erlaubt:
+        _in_liste_eintragen()
     subprocess.Popen(["open", "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"])
-    threading.Thread(target=_warte_auf_erlaubnis, daemon=True).start()
+    if not erlaubt:   # schon erlaubt (neuere macOS: nur einzelne Apps freigeben) → kein „Erlaubt“-Dialog hinterher
+        threading.Thread(target=_warte_auf_erlaubnis, daemon=True).start()
 
 
 def _warte_auf_erlaubnis() -> None:
@@ -205,17 +209,48 @@ def _markierung_im_fenster() -> str | None:
     return text.strip() or None
 
 
-def _markierung_holen() -> str | None:
-    """⌘C an die vordere App senden und den neuen Inhalt der Zwischenablage lesen. Vorherigen Text zurücklegen."""
+def _markierung_holen() -> tuple[str | None, str, str | None]:
+    """Markierten Text der vorderen App holen → (Text, Quelle, Name der App, falls macOS sie für Vorleser sperrt). macOS der Reihe nach: Bedienungshilfen direkt fragen,
+    simuliertes ⌘C, Menüpunkt „Kopieren“ der App (ChatGPT-App ignorierte ⌘C, 29.11.2026). Gründe fürs Scheitern ins Log."""
     if paths.IS_WIN:
         import ueberall_win
-        return ueberall_win.markierung_holen()
-    from AppKit import NSPasteboard, NSPasteboardTypeString
+        return ueberall_win.markierung_holen(), "Kopie", None
+    import ueberall_ax
+    text = ueberall_ax.markierung()
+    if text:
+        return text, "Bedienungshilfen", None
+    gruende = [f"direkt: {ueberall_ax.letzter_grund}"]
+    text = _kopie(_cmd_c)
+    if text:
+        return text, "Kopie", None
+    gruende.append("⌘C: keine Kopie")
+    text = _kopie(ueberall_ax.kopieren_ueber_menue)
+    if text:
+        return text, "Menü Kopieren", None
+    gruende.append(f"Menü: {ueberall_ax.letzter_grund or 'keine Kopie'}")
+    print(f"[überall] keine Markierung gefunden ({_vordere_app_name()}): " + " · ".join(gruende), flush=True)
+    return None, "", (_vordere_app_name(anzeige=True) if ueberall_ax.gesperrt else None)
+
+
+def _vordere_app_name(anzeige: bool = False) -> str:
+    """Bundle-ID fürs Log, mit anzeige=True der Name, wie ihn macOS zeigt („ChatGPT“)."""
+    try:
+        from AppKit import NSWorkspace
+        app = NSWorkspace.sharedWorkspace().frontmostApplication()
+        if app is None:
+            return "?"
+        return str((app.localizedName() if anzeige else app.bundleIdentifier()) or app.localizedName() or "?")
+    except Exception:
+        return "?"
+
+
+def _cmd_c() -> bool:
+    """⌘C an die vordere App senden."""
     import Quartz
-    pb = NSPasteboard.generalPasteboard()
-    before, alt = pb.changeCount(), pb.stringForType_(NSPasteboardTypeString)
-    # Erst warten, bis ⌃⌥ losgelassen sind (bis 0,6 s): sonst kommt unser ⌘C bei manchen Apps (Chrome) als ⌃⌥⌘C an
-    halt = Quartz.kCGEventFlagMaskControl | Quartz.kCGEventFlagMaskAlternate
+    # Erst warten, bis alle Zusatztasten des Kürzels losgelassen sind (bis 0,6 s): sonst kommt unser ⌘C bei manchen Apps
+    # (Chrome) als ⌃⌥⌘C an – und mit einem Kürzel wie ⌥⇧⌘K als ⇧⌘C (ChatGPT-App, 29.11.2026; vorher nur ⌃⌥ abgewartet)
+    halt = (Quartz.kCGEventFlagMaskControl | Quartz.kCGEventFlagMaskAlternate | Quartz.kCGEventFlagMaskShift
+            | Quartz.kCGEventFlagMaskCommand)
     for _ in range(30):
         if not Quartz.CGEventSourceFlagsState(Quartz.kCGEventSourceStateHIDSystemState) & halt:
             break
@@ -225,17 +260,52 @@ def _markierung_holen() -> str | None:
         ev = Quartz.CGEventCreateKeyboardEvent(src, 8, down)          # 8 = kVK_ANSI_C
         Quartz.CGEventSetFlags(ev, Quartz.kCGEventFlagMaskCommand)     # gedrücktes ⌃⌥ ignorieren → reines ⌘C
         Quartz.CGEventPost(Quartz.kCGHIDEventTap, ev)
-    for _ in range(50):                                                 # bis 1 s auf die Kopie warten
-        time.sleep(0.02)
-        if pb.changeCount() != before:
-            break
-    if pb.changeCount() == before:
-        return None
-    text = pb.stringForType_(NSPasteboardTypeString)
-    if alt is not None:                                                 # Zwischenablage des Nutzers nicht überschreiben
-        pb.clearContents()
-        pb.setString_forType_(alt, NSPasteboardTypeString)
+    return True
+
+
+def _kopie(ausloesen) -> str | None:
+    """Kopieren auslösen (⌘C oder Menüpunkt), neuen Inhalt der Zwischenablage lesen, vorherigen Text zurücklegen."""
+    from AppKit import NSPasteboard, NSPasteboardTypeString
+    pb = NSPasteboard.generalPasteboard()
+    with _ablage["lock"]:                                               # Wache sieht nur das Ergebnis, nicht unsere Kopie
+        before, alt = pb.changeCount(), pb.stringForType_(NSPasteboardTypeString)
+        if not ausloesen():
+            return None
+        for _ in range(50):                                             # bis 1 s auf die Kopie warten
+            time.sleep(0.02)
+            if pb.changeCount() != before:
+                break
+        if pb.changeCount() == before:
+            return None
+        text = pb.stringForType_(NSPasteboardTypeString)
+        if alt is not None:                                             # Zwischenablage des Nutzers nicht überschreiben
+            pb.clearContents()
+            pb.setString_forType_(alt, NSPasteboardTypeString)
+        _ablage["count"] = pb.changeCount()
     return (text or "").strip() or None
+
+
+# Zuletzt selbst kopiert? Dann liest das Kürzel die Zwischenablage ohne Rückfrage vor – so geht es auch ganz ohne
+# Erlaubnis bzw. in Apps, die macOS für Vorleser sperrt: ⌘C, dann das Kürzel (Simon, 29.11.2026).
+FRISCH = 30                                                             # Sekunden
+_ablage = {"lock": threading.Lock(), "count": None, "seit": 0.0}
+
+
+def _ablage_wache() -> None:
+    from AppKit import NSPasteboard
+    pb = NSPasteboard.generalPasteboard()
+    while True:
+        with _ablage["lock"]:
+            c = pb.changeCount()
+            if _ablage["count"] is None:
+                _ablage["count"] = c                                   # beim Start: alter Inhalt ist nicht „frisch“
+            elif c != _ablage["count"]:
+                _ablage["count"], _ablage["seit"] = c, time.time()
+        time.sleep(0.5)
+
+
+def _ablage_frisch() -> bool:
+    return paths.IS_MAC and time.time() - _ablage["seit"] <= FRISCH
 
 
 def _zwischenablage() -> str | None:
@@ -254,13 +324,20 @@ def vorlesen(text: str | None = None, aus_ablage: bool = False) -> None:
     try:
         frage = False
         if text is None and not aus_ablage:
-            if not ist_erlaubt():
+            erlaubt, gesperrt = ist_erlaubt(), None
+            text, quelle = _markierung_im_fenster(), "Fenster"
+            if not text and erlaubt:
+                text, quelle, gesperrt = _markierung_holen()
+            if not text and _ablage_frisch():                        # gerade kopiert → ohne Rückfrage
+                text, quelle = _zwischenablage(), "Zwischenablage, gerade kopiert"
+            if not text and not erlaubt:
                 _focus_main()
                 _main_js("window.ueberallErlaubnis && ueberallErlaubnis()")
                 return
-            text, quelle = _markierung_im_fenster(), "Fenster"
-            if not text:
-                text, quelle = _markierung_holen(), "Kopie"
+            if not text and gesperrt:                                # App nicht freigegeben → genau dahin führen
+                print(f"[überall] {gesperrt} ist für Vorleser nicht freigegeben – Hinweis", flush=True)
+                _mini_hinweis(gesperrt)
+                return
             if not text:                                             # nichts markiert → Zwischenablage anbieten
                 text, frage, quelle = _zwischenablage(), True, "Zwischenablage"
                 if not text:
@@ -285,7 +362,13 @@ MINI_BREITE = 560
 BUNDLE_ID = "de.neke-neke.vorleser"             # wie in packaging/vorleser.spec
 
 
-def _mini_zeigen(qid: str, frage: bool, slow: bool) -> None:
+def _mini_hinweis(app: str) -> None:
+    """Mini-Fenster ohne Audio: „Vorleser darf <App> noch nicht bedienen“ + Knopf zu den Systemeinstellungen."""
+    from urllib.parse import quote
+    _mini_zeigen("", False, False, frag=f"perm={quote(app)}&k={quote(kuerzel_label())}", h=230)
+
+
+def _mini_zeigen(qid: str, frage: bool, slow: bool, frag: str = "", h: int = 0) -> None:
     import webview
     old = _state["mini"]
     if old is not None:
@@ -293,7 +376,7 @@ def _mini_zeigen(qid: str, frage: bool, slow: bool) -> None:
             old.destroy()
         except Exception:
             pass
-    w, h = MINI_BREITE, 210 if slow or frage else 150
+    w, h = MINI_BREITE, h or (210 if slow or frage else 150)
     x, y = 0, 40
     try:
         if paths.IS_WIN:
@@ -306,7 +389,7 @@ def _mini_zeigen(qid: str, frage: bool, slow: bool) -> None:
     except Exception:
         pass
     # Windows kann rahmenlose Fenster nicht durchsichtig machen → Seite füllt das Fenster selbst (opaque=1)
-    url = (f"http://127.0.0.1:{_state['port']}/mini#q={qid}" + ("&ask=1" if frage else "")
+    url = (f"http://127.0.0.1:{_state['port']}/mini#" + (frag or f"q={qid}") + ("&ask=1" if frage else "")
            + ("&opaque=1" if paths.IS_WIN else ""))
     _state["mini"] = webview.create_window("Vorleser", url, js_api=MiniApi(), width=w, height=h, x=x, y=y,
                                            frameless=True, on_top=True, transparent=not paths.IS_WIN, resizable=False,
@@ -332,6 +415,10 @@ class MiniApi:
             except Exception:
                 pass
 
+    def mini_einstellungen(self) -> None:
+        einstellungen_oeffnen()
+        self.mini_close()
+
     def mini_saved(self) -> None:
         _main_js("window.refreshLibrary && refreshLibrary()")
 
@@ -349,32 +436,47 @@ def _focus_main() -> None:
 
 
 def _kuerzel_anmelden() -> None:
-    """Kürzel (Vorgabe ⌃⌥V, änderbar) global (andere Apps; braucht die Erlaubnis) und lokal (Vorleser vorne) beobachten."""
+    """Kürzel (Vorgabe ⌃⌥V, änderbar) bei macOS anmelden (ueberall_kuerzel_mac, ohne Erlaubnis, in allen Apps).
+    Lehnt macOS die Kombination ab (belegt / nur ⌥ bzw. ⌥⇧): wie bis 3.3.2 Tastendrücke mitlesen (braucht die
+    Erlaubnis und kommt auf neueren macOS aus anderen Apps nicht mehr an) + Hinweis, eine andere Kombination zu wählen."""
     from AppKit import (NSEvent, NSEventMaskKeyDown, NSEventModifierFlagCommand, NSEventModifierFlagControl,
                         NSEventModifierFlagOption, NSEventModifierFlagShift)
+    import ueberall_kuerzel_mac
     for m in _state["monitors"]:
         NSEvent.removeMonitor_(m)
+    _state["monitors"] = []
     hk = _hotkey()
+    key = _MAC_KEYS.get(hk["code"], 9)
+
+    def los(wo: str = "") -> None:
+        print(f"[überall] Kürzel {kuerzel_label(hk)} gedrückt{wo}", flush=True)
+        threading.Thread(target=vorlesen, daemon=True).start()
+
+    try:
+        if ueberall_kuerzel_mac.anmelden(key, ueberall_kuerzel_mac.modifiers(hk), los):
+            return
+    except Exception as e:
+        meldungen.loggen("kürzel anmelden", e)
     alle = NSEventModifierFlagControl | NSEventModifierFlagOption | NSEventModifierFlagCommand | NSEventModifierFlagShift
     want = ((NSEventModifierFlagControl if hk["ctrl"] else 0) | (NSEventModifierFlagOption if hk["alt"] else 0)
             | (NSEventModifierFlagShift if hk["shift"] else 0) | (NSEventModifierFlagCommand if hk["meta"] else 0))
-    key = _MAC_KEYS.get(hk["code"], 9)
 
     def treffer(ev) -> bool:
         return ev.keyCode() == key and (ev.modifierFlags() & alle) == want
 
     def global_(ev):
         if treffer(ev):
-            threading.Thread(target=vorlesen, daemon=True).start()
+            los(" (mitgelesen)")
 
     def local_(ev):
         if treffer(ev):
-            threading.Thread(target=vorlesen, daemon=True).start()
+            los(" (mitgelesen, Vorleser vorne)")
             return None                                          # Taste nicht an die Seite weitergeben
         return ev
 
     _state["monitors"] = [NSEvent.addGlobalMonitorForEventsMatchingMask_handler_(NSEventMaskKeyDown, global_),
                           NSEvent.addLocalMonitorForEventsMatchingMask_handler_(NSEventMaskKeyDown, local_)]
+    _kuerzel_belegt()
 
 
 def _menueleiste() -> None:
@@ -547,6 +649,7 @@ def setup(main_window, port: int, token: str) -> None:
     _on_main(_dock_klick)
     _on_main(_beenden_erkennen)
     _on_main(_dienst_anmelden)
+    threading.Thread(target=_ablage_wache, daemon=True).start()
     print(f"[überall] Menüleiste + {kuerzel_label()} bereit (Erlaubnis: {'ja' if ist_erlaubt() else 'nein'})", flush=True)
 
 

@@ -75,9 +75,26 @@ jobs:
           if [ "${{ matrix.name }}" = "mac" ]; then APP="dist/Vorleser.app/Contents/MacOS/Vorleser"; else APP="dist/Vorleser/Vorleser.exe"; fi
           python packaging/test_export_app.py "$APP"
 
+      # Eigenes Zertifikat (selbst erstellt) → gleichbleibende Signatur, macOS behält die Erlaubnis über Updates
       - name: macOS – DMG erstellen
         if: matrix.name == 'mac'
-        run: bash packaging/make_dmg.sh
+        env:
+          MAC_SIGN_P12: ${{ secrets.MAC_SIGN_P12 }}
+          MAC_SIGN_PASSWORD: ${{ secrets.MAC_SIGN_PASSWORD }}
+          VORLESER_SIGN_REQUIRED: ${{ startsWith(github.ref, 'refs/tags/v') && '1' || '' }}
+        run: |
+          if [ -n "$MAC_SIGN_P12" ]; then
+            export MAC_SIGN_KEYCHAIN="$RUNNER_TEMP/vorleser-sign.keychain-db"
+            KCPW="$(uuidgen)"
+            security create-keychain -p "$KCPW" "$MAC_SIGN_KEYCHAIN"
+            security set-keychain-settings -lut 3600 "$MAC_SIGN_KEYCHAIN"
+            security unlock-keychain -p "$KCPW" "$MAC_SIGN_KEYCHAIN"
+            echo "$MAC_SIGN_P12" | base64 --decode > "$RUNNER_TEMP/sign.p12"
+            security import "$RUNNER_TEMP/sign.p12" -k "$MAC_SIGN_KEYCHAIN" -P "$MAC_SIGN_PASSWORD" -T /usr/bin/codesign >/dev/null
+            rm -f "$RUNNER_TEMP/sign.p12"
+            security set-key-partition-list -S apple-tool:,apple: -s -k "$KCPW" "$MAC_SIGN_KEYCHAIN" >/dev/null
+          fi
+          bash packaging/make_dmg.sh
 
       - name: Windows – Installer erstellen
         if: matrix.name == 'windows'
