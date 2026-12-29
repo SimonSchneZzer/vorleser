@@ -11,7 +11,7 @@ import re
 
 import paths
 
-WEB3FORMS_KEY = "b8bf57d6-9254-472a-8d37-72aac7141ccd"
+WEB3FORMS_KEY = "97648b1d-c7cc-4df8-883b-e6b883f439fc"
 ENDPOINT = "https://api.web3forms.com/submit"
 LOG_LINES = 150
 LOG_CHARS = 6000
