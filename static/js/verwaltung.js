@@ -427,19 +427,19 @@ $("updCheck").onclick = async () => {
   else toast(s.latest ? `Du hast die neueste Version (${s.current})` : "Keine Update-Information gefunden");
 };
 /* ===================================================================== */
-/* Fehler melden (über Web3Forms; Empfängeradresse steht nicht in der App) */
+/* Fehler melden (an den eigenen Server, bugreport.py; keine Empfängeradresse in der App) */
 /* ===================================================================== */
 const bug = { info: null };
 const BUG_LIMIT = 3;                                    // Meldungen pro Stunde (Schutz vor Doppelklicks/Spam)
 function bugRecent() {
   try { return JSON.parse(localStorage.getItem("vorleser.bugs") || "[]").filter((t) => Date.now() - t < 3600e3); } catch { return []; }
 }
-function bugTechText() {
+function bugTechHead() {
   const i = bug.info; if (!i) return "";
   return [`Version: ${i.version} (${i.mode})`, `System: ${i.system}`, `Oberfläche: ${UI_LANG}`,
-          `Ansicht: ${view}${st.doc ? ` · Text-Sprache ${st.doc.lang} · Stimme ${st.doc.voice}` : ""}`,
-          "", "Letzte Log-Zeilen:", i.log || "(leer)"].join("\n");
+          `Ansicht: ${view}${st.doc ? ` · Text-Sprache ${st.doc.lang} · Stimme ${st.doc.voice}` : ""}`].join("\n");
 }
+const bugTechText = () => bug.info ? `${bugTechHead()}\n\nLetzte Log-Zeilen:\n${bug.info.log || "(leer)"}` : "";
 async function bugInit() {
   try { bug.info = await api("/api/bugreport"); } catch { return; }
   $("bugRow").classList.toggle("hidden", !bug.info.enabled);
@@ -478,23 +478,23 @@ $("bugForm").onsubmit = async (e) => {
   const recent = bugRecent();
   if (recent.length >= BUG_LIMIT) { $("bugMsgInfo").textContent = "Bitte warte etwas, bevor du noch eine Meldung schickst."; return; }
   const i = bug.info;
+  const tech = $("bugTech").checked;
   const payload = {
-    access_key: i.key, botcheck: $("bugBot").checked,
-    subject: `Vorleser ${i.version} – Fehlermeldung (${i.system.split(",")[0]})`,
-    from_name: "Vorleser Fehlermelder",
-    Beschreibung: msg,
-    "Antwort an": mail || "(keine Angabe)",
-    ...(mail ? { email: mail, replyto: mail } : {}),
-    ...($("bugTech").checked ? { "Technische Infos": bugTechText() } : { "Technische Infos": "(nicht mitgeschickt)" }),
+    projekt: "vorleser", art: "fehler", nachricht: msg, email: mail,
+    technik: tech ? bugTechHead() : "(technische Infos nicht mitgeschickt)", log: tech ? i.log : "",
+    botcheck: $("bugBot").checked ? "true" : "",
   };
   $("bugForm").classList.add("sending");
   $("bugMsgInfo").textContent = "Wird gesendet …";
   try {
-    // Als klassische Formulardaten (kein JSON): „einfache“ CORS-Anfrage ohne Preflight – den blockt Web3Forms
-    const form = new FormData();
-    for (const [k, v] of Object.entries(payload)) form.append(k, typeof v === "boolean" ? (v ? "true" : "") : v);
-    const r = await fetch(i.endpoint, { method: "POST", headers: { Accept: "application/json" }, body: form });
+    // Als klassische Formulardaten (kein JSON): „einfache“ CORS-Anfrage ohne Preflight – den beantwortet der Server nicht
+    const r = await fetch(i.endpoint, { method: "POST", body: new URLSearchParams(payload) });
     const res = await r.json().catch(() => ({}));
+    if (r.status === 429) { $("bugForm").classList.remove("sending"); $("bugMsgInfo").textContent = "Bitte warte etwas, bevor du noch eine Meldung schickst."; return; }
+    if (r.status === 400 && res.message === "E-Mail") {          // der Server prüft genauer als die Oberfläche
+      $("bugForm").classList.remove("sending"); $("bugMsgInfo").textContent = "Die E-Mail-Adresse sieht nicht richtig aus.";
+      return $("bugMail").focus();
+    }
     if (!r.ok || !res.success) throw new Error(res.message || `HTTP ${r.status}`);
     try { localStorage.setItem("vorleser.bugs", JSON.stringify([...recent, Date.now()])); } catch {}
     $("bugMsg").value = "";

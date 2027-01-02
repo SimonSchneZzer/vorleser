@@ -1,8 +1,8 @@
 """Fehler melden: technische Infos für das Formular in der App.
 
-Gesendet wird vom Formular selbst an Web3Forms (https://web3forms.com) – wie ein normales Webformular.
-Der Access Key kann nur an die hinterlegte Adresse senden; die Adresse selbst steht nirgends in der App.
-Ist der Key leer, blendet die Oberfläche „Fehler melden“ aus.
+Gesendet wird vom Formular selbst an den eigenen Server (simon.schnetzer.at/rueckmeldung) – wie ein normales
+Webformular, ohne Schlüssel und ohne Formulardienst. Versionen bis 3.3.5 senden noch an Web3Forms (DECISIONS 2.1.2027).
+Ist die Adresse leer, blendet die Oberfläche „Fehler melden“ aus.
 """
 from __future__ import annotations
 
@@ -11,8 +11,7 @@ import re
 
 import paths
 
-WEB3FORMS_KEY = "97648b1d-c7cc-4df8-883b-e6b883f439fc"
-ENDPOINT = "https://api.web3forms.com/submit"
+ENDPOINT = "https://simon.schnetzer.at/rueckmeldung"
 LOG_LINES = 150
 LOG_CHARS = 6000
 # Zeilen ohne Aussagekraft (Seitenabrufe), und persönliche Pfade unkenntlich machen
@@ -71,8 +70,7 @@ def update_log_tail(n: int = 40) -> str:
 
 def info() -> dict:
     return {
-        "enabled": bool(WEB3FORMS_KEY),
-        "key": WEB3FORMS_KEY,
+        "enabled": bool(ENDPOINT),
         "endpoint": ENDPOINT,
         "version": paths.APP_VERSION,
         "system": system(),

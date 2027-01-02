@@ -4,6 +4,12 @@ Neueste Version oben. Der Abschnitt einer Version wird beim Veröffentlichen als
 erscheint in der App unter „What's new“. **Einträge auf Englisch.** **Die erste Zeile erscheint in der
 Update-Karte der App** – kurz und für Nutzer formulieren.
 
+## 3.3.6
+Problem reports now go straight to the developer's own server.
+
+- **Report a problem:** your report no longer passes through an outside form service. As before, you see what is sent
+  along, and you can leave the technical details out.
+
 ## 3.3.5
 Reading selected text works in more apps – and macOS now keeps the permission after updates.
 

@@ -295,7 +295,7 @@ const I18N_EN = {
   "lädt nach dem Entfernen beim nächsten Diktat neu": "re-downloads on next dictation after removal", "installiert": "installed",
   "Alle Exporte löschen?": "Delete all exports?", "Die fertigen Hörbuch-Dateien werden gelöscht. Du kannst sie jederzeit neu exportieren.": "The finished audiobook files will be deleted. You can export them again anytime.",
   "Diktat-Modell entfernen?": "Remove dictation model?", "Gibt ca. 500 MB frei. Beim nächsten Diktat wird es wieder geladen (Internet nötig).": "Frees about 500 MB. It will be downloaded again on the next dictation (internet required).", "Sprache des Aufnahmetexts": "Language of the recording text",
-  "Gesendet über den Formulardienst Web3Forms; dabei wird deine IP-Adresse übermittelt.": "Sent via the form service Web3Forms, which receives your IP address.", "Danke für deine Meldung!": "Thanks for your report!", "Sie ist angekommen.": "It has been received.",
+  "Geht direkt an Simons eigenen Server in Österreich, ohne Formulardienst.": "Goes straight to Simon’s own server in Austria, without a form service.", "Danke für deine Meldung!": "Thanks for your report!", "Sie ist angekommen.": "It has been received.",
   "Sie ist angekommen. Bei Rückfragen melde ich mich per E-Mail.": "It has been received. If there are questions, you’ll get an email.",
   "Was ist passiert, und was hast du davor gemacht? Je genauer, desto schneller lässt es sich beheben.": "What happened, and what did you do right before? The more precise, the faster it can be fixed.",
   "z. B. Beim Export als M4B bleibt der Balken bei 80 % stehen …": "e.g. When exporting as M4B the progress bar stops at 80 % …",

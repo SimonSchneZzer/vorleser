@@ -69,7 +69,7 @@ def test_fehlerbericht_info(home):
         f'[edge] Fehler in {paths.USER_DIR.home()}/Library/Vorleser\n'
         '[piper] lade Stimme x\n', "utf-8")
     i = bugreport.info()
-    assert i["enabled"] and i["key"] and i["endpoint"].startswith("https://")
+    assert i["enabled"] and i["endpoint"] == "https://simon.schnetzer.at/rueckmeldung" and "key" not in i
     assert i["version"] == paths.APP_VERSION and i["system"]
     assert "GET /api" not in i["log"]                         # Seitenabrufe raus
     assert str(paths.USER_DIR.home()) not in i["log"] and "~/Library" in i["log"]   # Benutzerpfad anonymisiert

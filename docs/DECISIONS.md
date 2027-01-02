@@ -5,6 +5,17 @@ Folgen** (+ verworfene Alternativen). Bei neuen Entscheidungen einen Eintrag obe
 
 ---
 
+## 2027-01-02 · „Fehler melden“ an den eigenen Server statt Web3Forms (3.3.6)
+**Kontext:** Alle Webseiten von Simon senden Rückmeldungen seit 1.1.2027 an den eigenen Server, die App als letzte noch an Web3Forms.
+**Entscheidung:** Das Formular sendet an `https://simon.schnetzer.at/rueckmeldung` (Felder `projekt`, `art`, `nachricht`,
+`email`, `technik`, `log`, Honeypot `botcheck`). Weiterhin aus der Oberfläche als einfache Formulardaten (`URLSearchParams`),
+weil der Server keinen CORS-Preflight beantwortet; er lässt nur Seiten von `http://127.0.0.1`/`localhost` zu. Kein Schlüssel mehr im Code.
+- Das Log geht getrennt von den übrigen Infos mit, weil es nicht in ein Ticket passt: Der Server legt es 90 Tage als Datei
+  ab, im Ticket stehen das Ende und der Dateiname. Was mitgeht, steht wie bisher vorher im Formular.
+- Beschreibung höchstens 2000 Zeichen (vorher 5000), so viel fasst ein Ticket.
+- 429 (höchstens 5 je Stunde und Absender) und eine vom Server abgelehnte Adresse bekommen einen eigenen Satz.
+**Folgen:** Den Web3Forms-Zugang **nicht löschen**, solange Versionen bis 3.3.5 im Umlauf sind. Ersetzt den Eintrag vom 6.11.2026.
+
 ## 2026-11-29 · Markierter Text: Menü „Kopieren“ + Bedienungshilfen; Mac-App mit eigenem Zertifikat (3.3.5)
 **Kontext:** Simon (3.3.1, ChatGPT-App, Kürzel ⌥⇧⌘K): „Kein markierter Text gefunden“, obwohl Text markiert war; das
 Mini-Fenster bot die alte Zwischenablage an. Gemessen: ChatGPT (`com.openai.codex`) gibt über die Bedienungshilfen weder
@@ -820,6 +831,8 @@ Installationsthread den Abbruch sah) → eigenes `threading.Event`. Schließen d
 Installation ab (vorher lief der Download-Prozess verwaist weiter).
 
 ## 2026-11-06 · „Fehler melden“ über Web3Forms
+*(ersetzt am 2.1.2027, siehe oben)*
+
 **Kontext:** Nutzer sollen Fehler aus der App melden können, ohne eigenes Mailprogramm und ohne dass die
 private Empfängeradresse sichtbar ist. Kostenlos.
 **Entscheidung:** Formular in der App (Einstellungen › Speicher & App) schickt an Web3Forms; dort ist nur ein

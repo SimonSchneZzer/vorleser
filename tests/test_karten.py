@@ -877,6 +877,39 @@ def test_platzhalter_in_textfeldern_werden_uebersetzt(api):
     _im_browser(api, sz)
 
 
+def test_fehler_melden_sendet_an_eigenen_server(api):
+    """Felder für simon.schnetzer.at/rueckmeldung (3.3.6); gesendet wird hier nichts, `fetch` ist ersetzt."""
+    async def sz(c):
+        await _neu_laden(c)
+        await c.js("""(() => { window.__echt = window.fetch; window.__post = []; window.__antwort = [200, { success: true }];
+          window.fetch = (u, o) => String(u).includes('/rueckmeldung')
+            ? (__post.push([u, o.body instanceof URLSearchParams, Object.fromEntries(o.body)]), Promise.resolve(new Response(JSON.stringify(__antwort[1]), { status: __antwort[0] })))
+            : __echt(u, o); localStorage.removeItem('vorleser.bugs'); return 1; })()""")
+        async def senden(tech, antwort):
+            await c.js(f"""(async () => {{ bug.info = await api('/api/bugreport'); openBug(); await new Promise(r => setTimeout(r, 400));
+              bug.info.log = 'Log-Zeile'; __antwort = {antwort}; $('bugMsg').value = 'Der Export bleibt stehen.'; $('bugTech').checked = {tech};
+              $('bugForm').requestSubmit(); await new Promise(r => setTimeout(r, 700)); return 1; }})()""")
+        try:
+            await senden("true", "[429, {success: false}]")
+            assert (await c.js("$('bugMsgInfo').textContent")).startswith("Bitte warte etwas")
+            await senden("true", "[400, {success: false, message: 'E-Mail'}]")
+            assert (await c.js("$('bugMsgInfo').textContent")).startswith("Die E-Mail-Adresse")
+            assert not await c.js("$('bugForm').classList.contains('sending')")
+            await senden("true", "[200, {success: true}]")
+            assert await c.js("!$('bugOk').classList.contains('hidden') && $('bugMsg').value === ''")
+            url, formular, f = (await c.js("__post"))[-1]
+            assert url == "https://simon.schnetzer.at/rueckmeldung" and formular
+            assert (f["projekt"], f["art"], f["nachricht"], f["email"], f["log"], f["botcheck"]) == (
+                "vorleser", "fehler", "Der Export bleibt stehen.", "", "Log-Zeile", "")
+            assert f["technik"].startswith("Version: ") and "Log-Zeile" not in f["technik"]
+            await senden("false", "[200, {success: true}]")
+            f = (await c.js("__post"))[-1][2]
+            assert f["log"] == "" and "Version" not in f["technik"]       # abgewählt: nichts Technisches
+        finally:
+            await c.js("window.fetch = __echt; localStorage.removeItem('vorleser.bugs'); $('bugTech').checked = true; $('bugDlg').close(); 1")
+    _im_browser(api, sz)
+
+
 def test_lesezeichen_export_und_diktat_knopf(api):
     _, d = api.json("POST", "/api/docs", {"title": "Notizen", "text": "# Eins\n\nErster Absatz mit Text.\n\nZweiter Absatz mit Text."})
     api.json("POST", f"/api/docs/{d['id']}/bookmarks", {"chunk": 2, "note": "Wichtig!"})
